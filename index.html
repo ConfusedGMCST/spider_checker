@@ -1,0 +1,565 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpiderChecker 🕷️</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #080d0b;
+    color: white;
+    min-height: 100vh;
+    text-align: center;
+}
+
+header {
+    padding: 25px 15px;
+    background: #0c1510;
+    border-bottom: 1px solid #263a2d;
+}
+
+.logo {
+    font-size: 32px;
+    font-weight: 900;
+    color: #65ff91;
+    letter-spacing: 2px;
+}
+
+.logo span {
+    color: white;
+}
+
+.tagline {
+    color: #8da995;
+    margin-top: 8px;
+    font-size: 13px;
+}
+
+main {
+    max-width: 650px;
+    margin: 40px auto;
+    padding: 20px;
+}
+
+h1 {
+    font-size: 36px;
+    margin-bottom: 12px;
+}
+
+.description {
+    color: #9aafa0;
+    line-height: 1.6;
+    margin-bottom: 30px;
+}
+
+.upload-box {
+    background: #101c14;
+    border: 1px solid #31543a;
+    border-radius: 20px;
+    padding: 25px;
+    box-shadow: 0 0 35px #163b2340;
+}
+
+.upload-area {
+    border: 2px dashed #456b4e;
+    border-radius: 15px;
+    padding: 35px 15px;
+    background: #0a130d;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.upload-area:hover {
+    border-color: #65ff91;
+    background: #112318;
+}
+
+.upload-icon {
+    font-size: 55px;
+    margin-bottom: 15px;
+}
+
+.upload-area h3 {
+    margin-bottom: 10px;
+}
+
+.upload-area p {
+    color: #8da995;
+    font-size: 13px;
+}
+
+#fileInput {
+    display: none;
+}
+
+#preview {
+    display: none;
+    max-width: 100%;
+    max-height: 350px;
+    margin: 20px auto 0;
+    border-radius: 12px;
+    object-fit: contain;
+}
+
+button {
+    background: #65ff91;
+    color: #061109;
+    border: none;
+    padding: 15px 25px;
+    font-size: 15px;
+    font-weight: bold;
+    border-radius: 10px;
+    cursor: pointer;
+    margin: 15px 5px 0;
+    transition: 0.2s;
+}
+
+button:hover {
+    transform: scale(1.04);
+    background: #9bffb5;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.secondary {
+    background: #293b30;
+    color: white;
+}
+
+.status {
+    margin-top: 25px;
+    padding: 25px;
+    border-radius: 15px;
+    background: #101c14;
+    border: 1px solid #263a2d;
+}
+
+#result {
+    font-size: 27px;
+    font-weight: 900;
+    margin: 15px 0;
+    color: #65ff91;
+}
+
+#confidence {
+    color: #a4bbaa;
+    font-size: 14px;
+}
+
+.predictions {
+    margin-top: 25px;
+    text-align: left;
+}
+
+.prediction {
+    margin: 15px 0;
+}
+
+.prediction-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    margin-bottom: 7px;
+}
+
+.bar-bg {
+    height: 9px;
+    background: #25352a;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.bar {
+    height: 100%;
+    width: 0%;
+    background: #65ff91;
+    border-radius: 20px;
+    transition: width 0.4s;
+}
+
+#loading {
+    color: #65ff91;
+    margin-top: 15px;
+    font-size: 13px;
+}
+
+footer {
+    color: #52675a;
+    font-size: 12px;
+    padding: 30px 10px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">🕷️ SPIDER<span>CHECKER</span></div>
+    <div class="tagline">AI-POWERED SPIDER DETECTION SYSTEM</div>
+</header>
+
+<main>
+
+    <h1>Is That a Spider?</h1>
+
+    <p class="description">
+        Upload an image and let our AI scan it
+        for spiders. Fast, simple, and easy!
+    </p>
+
+    <div class="upload-box">
+
+        <label class="upload-area" for="fileInput">
+            <div class="upload-icon">📸</div>
+            <h3>Upload an Image</h3>
+            <p>Click here to select a picture from your device</p>
+            <p style="margin-top:8px">JPG, PNG, WEBP supported</p>
+        </label>
+
+        <input
+            type="file"
+            id="fileInput"
+            accept="image/*"
+        >
+
+        <img id="preview" alt="Uploaded image preview">
+
+        <div>
+            <button id="scanBtn" onclick="scanImage()" disabled>
+                🔍 SCAN IMAGE
+            </button>
+
+            <button class="secondary" onclick="resetScanner()">
+                ↻ NEW IMAGE
+            </button>
+        </div>
+
+        <div id="loading">Loading AI model...</div>
+
+    </div>
+
+    <div class="status">
+
+        <div>AI SCAN RESULTS</div>
+
+        <div id="result">WAITING FOR IMAGE...</div>
+
+        <div id="confidence">
+            Upload an image to begin.
+        </div>
+
+        <div class="predictions">
+            <div style="font-weight:bold;margin-bottom:15px">
+                AI CLASSIFICATIONS
+            </div>
+
+            <div id="label-container"></div>
+        </div>
+
+    </div>
+
+</main>
+
+<footer>
+    SPIDERCHECKER © 2026
+    <br><br>
+    Powered by Teachable Machine AI
+    <br>
+    AI predictions are estimates, not guaranteed identifications.
+</footer>
+
+<script>
+
+// YOUR TEACHABLE MACHINE MODEL
+const URL = "./my_model/";
+
+let model;
+let selectedImage = null;
+let maxPredictions = 0;
+let isScanning = false;
+
+// LOAD MODEL
+async function loadModel() {
+
+    const loading = document.getElementById("loading");
+
+    try {
+
+        loading.textContent = "Loading AI model...";
+
+        model = await tmImage.load(
+            URL + "model.json",
+            URL + "metadata.json"
+        );
+
+        maxPredictions = model.getTotalClasses();
+
+        loading.textContent = "🟢 AI MODEL READY!";
+
+        document.getElementById("scanBtn").disabled = !selectedImage;
+
+    } catch (error) {
+
+        console.error(error);
+
+        loading.textContent =
+            "Could not load model. Check your my_model folder.";
+
+    }
+}
+
+// IMAGE UPLOAD
+document.getElementById("fileInput").addEventListener("change", function(event) {
+
+    const file = event.target.files[0];
+
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+        alert("Please upload an image file.");
+        return;
+    }
+
+    if (selectedImage) {
+        URL.revokeObjectURL(selectedImage.src);
+    }
+
+    const image = new Image();
+
+    image.onload = function() {
+
+        selectedImage = image;
+
+        const preview = document.getElementById("preview");
+
+        preview.src = image.src;
+        preview.style.display = "block";
+
+        document.getElementById("result").textContent =
+            "IMAGE READY";
+
+        document.getElementById("result").style.color =
+            "#65ff91";
+
+        document.getElementById("confidence").textContent =
+            "Press Scan Image to analyze your picture.";
+
+        document.getElementById("scanBtn").disabled = !model;
+
+        document.getElementById("label-container").innerHTML = "";
+
+        document.getElementById("loading").textContent =
+            "Image uploaded successfully!";
+
+    };
+
+    image.onerror = function() {
+        alert("Could not load this image. Try another one.");
+    };
+
+    image.src = URL.createObjectURL(file);
+
+});
+
+// SCAN IMAGE
+async function scanImage() {
+
+    if (!model || !selectedImage || isScanning) return;
+
+    isScanning = true;
+
+    const scanBtn = document.getElementById("scanBtn");
+
+    scanBtn.disabled = true;
+
+    document.getElementById("result").textContent =
+        "🔍 SCANNING...";
+
+    document.getElementById("result").style.color =
+        "#ffd166";
+
+    document.getElementById("loading").textContent =
+        "AI is analyzing your image...";
+
+    try {
+
+        const predictions = await model.predict(selectedImage);
+
+        let highest = predictions[0];
+
+        predictions.forEach(p => {
+            if (p.probability > highest.probability) {
+                highest = p;
+            }
+        });
+
+        // FIND SPIDER CLASS
+        const spiderClass = predictions.find(p =>
+            p.className.toLowerCase().includes("spider")
+        );
+
+        const spiderProbability = spiderClass
+            ? spiderClass.probability
+            : 0;
+
+        const result = document.getElementById("result");
+        const confidence = document.getElementById("confidence");
+
+        if (!spiderClass) {
+
+            result.textContent = "⚠️ CHECK MODEL LABELS";
+            result.style.color = "#ffd166";
+
+            confidence.textContent =
+                "Highest prediction: " + highest.className +
+                " (" + (highest.probability * 100).toFixed(1) + "%)";
+
+        } else if (spiderProbability >= 0.75) {
+
+            result.textContent = "🕷️ SPIDER DETECTED!";
+            result.style.color = "#ff5555";
+
+            confidence.textContent =
+                "Spider confidence: " +
+                (spiderProbability * 100).toFixed(1) + "%";
+
+        } else if (spiderProbability >= 0.40) {
+
+            result.textContent = "🔍 POSSIBLE SPIDER";
+            result.style.color = "#ffd166";
+
+            confidence.textContent =
+                "Spider confidence: " +
+                (spiderProbability * 100).toFixed(1) + "%";
+
+        } else {
+
+            result.textContent = "✅ NO SPIDER DETECTED";
+            result.style.color = "#65ff91";
+
+            confidence.textContent =
+                "Spider confidence: " +
+                (spiderProbability * 100).toFixed(1) + "%";
+
+        }
+
+        // DISPLAY ALL PREDICTIONS
+        const labels = document.getElementById("label-container");
+
+        labels.innerHTML = "";
+
+        predictions.forEach(p => {
+
+            const percentage = (p.probability * 100).toFixed(1);
+
+            const item = document.createElement("div");
+
+            item.className = "prediction";
+
+            const label = document.createElement("div");
+            label.className = "prediction-label";
+
+            const name = document.createElement("span");
+            name.textContent = p.className;
+
+            const score = document.createElement("span");
+            score.textContent = percentage + "%";
+
+            label.appendChild(name);
+            label.appendChild(score);
+
+            const background = document.createElement("div");
+            background.className = "bar-bg";
+
+            const bar = document.createElement("div");
+            bar.className = "bar";
+            bar.style.width = percentage + "%";
+
+            background.appendChild(bar);
+
+            item.appendChild(label);
+            item.appendChild(background);
+
+            labels.appendChild(item);
+
+        });
+
+        document.getElementById("loading").textContent =
+            "🟢 SCAN COMPLETE";
+
+    } catch (error) {
+
+        console.error(error);
+
+        document.getElementById("result").textContent =
+            "SCAN ERROR";
+
+        document.getElementById("confidence").textContent =
+            "Could not analyze image. Please try again.";
+
+        document.getElementById("loading").textContent =
+            "Something went wrong.";
+
+    } finally {
+
+        isScanning = false;
+        scanBtn.disabled = !selectedImage;
+
+    }
+}
+
+// RESET
+function resetScanner() {
+
+    if (selectedImage) {
+        URL.revokeObjectURL(selectedImage.src);
+    }
+
+    selectedImage = null;
+
+    document.getElementById("fileInput").value = "";
+
+    document.getElementById("preview").style.display = "none";
+
+    document.getElementById("preview").removeAttribute("src");
+
+    document.getElementById("result").textContent =
+        "WAITING FOR IMAGE...";
+
+    document.getElementById("result").style.color =
+        "#65ff91";
+
+    document.getElementById("confidence").textContent =
+        "Upload an image to begin.";
+
+    document.getElementById("label-container").innerHTML = "";
+
+    document.getElementById("scanBtn").disabled = true;
+
+    document.getElementById("loading").textContent =
+        "Ready for another image!";
+}
+
+// START
+loadModel();
+
+</script>
+
+</body>
+</html>
